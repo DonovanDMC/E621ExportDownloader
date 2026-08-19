@@ -8,6 +8,12 @@ export interface PostgresImportOptions {
     tableName?: string;
 }
 
+// raised by the write side when psql's stdin closes before we're done streaming into it
+const PIPE_CLOSED_CODES = new Set(["EPIPE", "ERR_STREAM_PREMATURE_CLOSE"]);
+function isPipeClosedError(error: unknown): boolean {
+    return typeof error === "object" && error !== null && "code" in error && PIPE_CLOSED_CODES.has((error as { code: unknown; }).code as string);
+}
+
 function quoteTableName(tableName: string): string {
     const parts = tableName.split(".");
     if (parts.length === 0 || parts.some(part => !/^[A-Za-z_][A-Za-z0-9_$]*$/.test(part))) {
@@ -45,7 +51,10 @@ export default async function importPostgres(filePath: string, options: Postgres
         await result;
     } catch (error) {
         if (!child.killed) child.kill();
-        await result.catch(() => {});
+        const resultError = await result.then(() => {}, (e: unknown) => e as Error);
+        // a closed pipe just means psql exited before consuming the stream; the real
+        // reason is whatever `result` rejected with (psql's stderr), not the pipe error itself
+        if (isPipeClosedError(error) && resultError) throw resultError;
         throw error;
-    }
+    }-
 }
