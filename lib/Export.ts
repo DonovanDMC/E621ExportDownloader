@@ -1,10 +1,9 @@
 import { TEMP_DIR, USER_AGENT } from "./Constants.js";
-import type { Parser } from "./types.js";
+import type { ExportName, Parser } from "./types.js";
 import Debug from "./Debug.js";
 import type { DefaultImporters, ExportImporter } from "./importers/index.js";
 import { parse } from "csv-parse";
 import { type DBExport } from "e621";
-import { type DBExportName } from "e621/generated/types";
 import { pipeline } from "node:stream/promises";
 import { createReadStream, createWriteStream } from "node:fs";
 import { Readable, Transform } from "node:stream";
@@ -36,7 +35,7 @@ export interface ExportClient<Imports extends object> {
     };
 }
 
-export default class Export<N extends DBExportName, R extends object = object, D extends object = object, Imports extends object = object> {
+export default class Export<N extends ExportName, R extends object = object, D extends object = object, Imports extends object = object> {
     client: ExportClient<Imports>;
     data: DBExport;
     /** If undefined, no check has been performed yet */

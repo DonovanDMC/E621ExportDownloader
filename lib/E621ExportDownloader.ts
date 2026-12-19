@@ -4,6 +4,8 @@ import {
     type ArtistData,
     parseBulkUpdateRequest,
     type BulkUpdateRequestData,
+    parseNote,
+    type NoteData,
     parsePool,
     type PoolData,
     parsePost,
@@ -24,6 +26,7 @@ import {
 import type {
     RawArtist,
     RawBulkUpdateRequest,
+    RawNote,
     RawPool,
     RawPost,
     RawPostReplacement,
@@ -43,7 +46,7 @@ import { createE621Client, createStandalone } from "e621/standalone";
 import DBExports from "e621/modules/DbExports";
 import { type DBExport } from "e621";
 
-export interface Options<Artist extends object = ArtistData, BulkUpdateRequest extends object = BulkUpdateRequestData, Pool extends object = PoolData, Post extends object = PostData, PostReplacement extends object = PostReplacementData, PostVersion extends object = PostVersionData, Tag extends object = TagData, TagAlias extends object = TagAliasData, TagImplication extends object = TagImplicationData, WikiPage extends object = WikiPageData, Imports extends object = object> {
+export interface Options<Artist extends object = ArtistData, BulkUpdateRequest extends object = BulkUpdateRequestData, Note extends object = NoteData, Pool extends object = PoolData, Post extends object = PostData, PostReplacement extends object = PostReplacementData, PostVersion extends object = PostVersionData, Tag extends object = TagData, TagAlias extends object = TagAliasData, TagImplication extends object = TagImplicationData, WikiPage extends object = WikiPageData, Imports extends object = object> {
     /**
      * If downloaded exports should be cached for future use. They will be cached in the temporary directory, and deleted if a newer export is downloaded.
      *
@@ -51,6 +54,7 @@ export interface Options<Artist extends object = ArtistData, BulkUpdateRequest e
      *
      * * artists: ~24.4MiB
      * * bulk_update_requests: ~7.1MiB
+     * * notes: ~63MiB
      * * pools: ~15.3MiB
      * * posts: ~5.8GiB
      * * post_replacements: ~97.4MiB
@@ -73,6 +77,7 @@ export interface Options<Artist extends object = ArtistData, BulkUpdateRequest e
     parsers?: {
         artists?: Parser<RawArtist, Artist>;
         bulk_update_requests?: Parser<RawBulkUpdateRequest, BulkUpdateRequest>;
+        notes?: Parser<RawNote, Note>;
         pools?: Parser<RawPool, Pool>;
         post_replacements?: Parser<RawPostReplacement, PostReplacement>;
         post_versions?: Parser<RawPostVersion, PostVersion>;
@@ -84,13 +89,14 @@ export interface Options<Artist extends object = ArtistData, BulkUpdateRequest e
     };
 }
 
-interface ClientOptions<Artist extends object = ArtistData, BulkUpdateRequest extends object = BulkUpdateRequestData, Pool extends object = PoolData, Post extends object = PostData, PostReplacement extends object = PostReplacementData, PostVersion extends object = PostVersionData, Tag extends object = TagData, TagAlias extends object = TagAliasData, TagImplication extends object = TagImplicationData, WikiPage extends object = WikiPageData, Imports extends object = object> {
+interface ClientOptions<Artist extends object = ArtistData, BulkUpdateRequest extends object = BulkUpdateRequestData, Note extends object = NoteData, Pool extends object = PoolData, Post extends object = PostData, PostReplacement extends object = PostReplacementData, PostVersion extends object = PostVersionData, Tag extends object = TagData, TagAlias extends object = TagAliasData, TagImplication extends object = TagImplicationData, WikiPage extends object = WikiPageData, Imports extends object = object> {
     cache: boolean;
     delimiter: string;
     importers: DefaultImporters & Imports;
     parsers: {
         artists: Parser<RawArtist, Artist>;
         bulk_update_requests: Parser<RawBulkUpdateRequest, BulkUpdateRequest>;
+        notes: Parser<RawNote, Note>;
         pools: Parser<RawPool, Pool>;
         post_replacements: Parser<RawPostReplacement, PostReplacement>;
         post_versions: Parser<RawPostVersion, PostVersion>;
@@ -102,11 +108,11 @@ interface ClientOptions<Artist extends object = ArtistData, BulkUpdateRequest ex
     };
 }
 
-export default class E621ExportDownloader<Artist extends object = ArtistData, BulkUpdateRequest extends object = BulkUpdateRequestData, Pool extends object = PoolData, Post extends object = PostData, PostReplacement extends object = PostReplacementData, PostVersion extends object = PostVersionData, Tag extends object = TagData, TagAlias extends object = TagAliasData, TagImplication extends object = TagImplicationData, WikiPage extends object = WikiPageData, Imports extends object = object> {
+export default class E621ExportDownloader<Artist extends object = ArtistData, BulkUpdateRequest extends object = BulkUpdateRequestData, Note extends object = NoteData, Pool extends object = PoolData, Post extends object = PostData, PostReplacement extends object = PostReplacementData, PostVersion extends object = PostVersionData, Tag extends object = TagData, TagAlias extends object = TagAliasData, TagImplication extends object = TagImplicationData, WikiPage extends object = WikiPageData, Imports extends object = object> {
     private _exportCache: Array<DBExport> | null = null;
     e621: ReturnType<typeof createStandalone<Array<typeof DBExports>>>;
-    options: ClientOptions<Artist, BulkUpdateRequest, Pool, Post, PostReplacement, PostVersion, Tag, TagAlias, TagImplication, WikiPage, Imports>;
-    constructor(options?: Options<Artist, BulkUpdateRequest, Pool, Post, PostReplacement, PostVersion, Tag, TagAlias, TagImplication, WikiPage, Imports>) {
+    options: ClientOptions<Artist, BulkUpdateRequest, Note, Pool, Post, PostReplacement, PostVersion, Tag, TagAlias, TagImplication, WikiPage, Imports>;
+    constructor(options?: Options<Artist, BulkUpdateRequest, Note, Pool, Post, PostReplacement, PostVersion, Tag, TagAlias, TagImplication, WikiPage, Imports>) {
         this.options = {
             cache:     options?.cache ?? false,
             delimiter: options?.delimiter ?? ",",
@@ -114,6 +120,7 @@ export default class E621ExportDownloader<Artist extends object = ArtistData, Bu
             parsers:   {
                 artists:              options?.parsers?.artists ?? parseArtist as Parser<RawArtist, Artist>,
                 bulk_update_requests: options?.parsers?.bulk_update_requests ?? parseBulkUpdateRequest as Parser<RawBulkUpdateRequest, BulkUpdateRequest>,
+                notes:                options?.parsers?.notes ?? parseNote as Parser<RawNote, Note>,
                 pools:                options?.parsers?.pools ?? parsePool as Parser<RawPool, Pool>,
                 post_replacements:    options?.parsers?.post_replacements ?? parsePostReplacement as Parser<RawPostReplacement, PostReplacement>,
                 post_versions:        options?.parsers?.post_versions ?? parsePostVersion as Parser<RawPostVersion, PostVersion>,
@@ -134,6 +141,8 @@ export default class E621ExportDownloader<Artist extends object = ArtistData, Bu
     /** Download the export and get its info. */
     async get(name: "bulk_update_requests"): Promise<Export<"bulk_update_requests", RawBulkUpdateRequest, BulkUpdateRequest, Imports>>;
     /** Download the export and get its info. */
+    async get(name: "notes"): Promise<Export<"notes", RawNote, Note, Imports>>;
+    /** Download the export and get its info. */
     async get(name: "pools"): Promise<Export<"pools", RawPool, Pool, Imports>>;
     /** Download the export and get its info. */
     async get(name: "posts"): Promise<Export<"posts", RawPost, Post, Imports>>;
@@ -150,7 +159,7 @@ export default class E621ExportDownloader<Artist extends object = ArtistData, Bu
     /** Download the export and get its info. */
     async get(name: "wiki_pages"): Promise<Export<"wiki_pages", RawWikiPage, WikiPage, Imports>>;
     /** Download the export and get its info. */
-    async get(name: ExportName): Promise<Export<"artists", RawArtist, Artist, Imports> | Export<"bulk_update_requests", RawBulkUpdateRequest, BulkUpdateRequest, Imports> | Export<"pools", RawPool, Pool, Imports> | Export<"posts", RawPost, Post, Imports> | Export<"post_replacements", RawPostReplacement, PostReplacement, Imports> | Export<"post_versions", RawPostVersion, PostVersion, Imports> | Export<"tag_aliases", RawTagAlias, TagAlias, Imports> | Export<"tag_implications", RawTagImplication, TagImplication, Imports> | Export<"tags", RawTag, Tag, Imports> | Export<"wiki_pages", RawWikiPage, WikiPage, Imports>>;
+    async get(name: ExportName): Promise<Export<"artists", RawArtist, Artist, Imports> | Export<"bulk_update_requests", RawBulkUpdateRequest, BulkUpdateRequest, Imports> | Export<"notes", RawNote, Note, Imports> | Export<"pools", RawPool, Pool, Imports> | Export<"posts", RawPost, Post, Imports> | Export<"post_replacements", RawPostReplacement, PostReplacement, Imports> | Export<"post_versions", RawPostVersion, PostVersion, Imports> | Export<"tag_aliases", RawTagAlias, TagAlias, Imports> | Export<"tag_implications", RawTagImplication, TagImplication, Imports> | Export<"tags", RawTag, Tag, Imports> | Export<"wiki_pages", RawWikiPage, WikiPage, Imports>>;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     async get(name: ExportName): Promise<Export<any, any, any>> {
         const data = (await this.getData()).find(d => d.name === name);
@@ -179,6 +188,8 @@ export default class E621ExportDownloader<Artist extends object = ArtistData, Bu
     /** Defers downlaoding the export until methods are called. */
     getDeferred(name: "bulk_update_requests"): DeferredExport<"bulk_update_requests", RawBulkUpdateRequest, BulkUpdateRequest, Imports>;
     /** Defers downlaoding the export until methods are called. */
+    getDeferred(name: "notes"): DeferredExport<"notes", RawNote, Note, Imports>;
+    /** Defers downlaoding the export until methods are called. */
     getDeferred(name: "pools"): DeferredExport<"pools", RawPool, Pool, Imports>;
     /** Defers downlaoding the export until methods are called. */
     getDeferred(name: "posts"): DeferredExport<"posts", RawPost, Post, Imports>;
@@ -195,7 +206,7 @@ export default class E621ExportDownloader<Artist extends object = ArtistData, Bu
     /** Defers downlaoding the export until methods are called. */
     getDeferred(name: "wiki_pages"): DeferredExport<"wiki_pages", RawWikiPage, WikiPage, Imports>;
     /** Defers downlaoding the export until methods are called. */
-    getDeferred(name: ExportName): DeferredExport<"artists", RawArtist, Artist, Imports> | DeferredExport<"bulk_update_requests", RawBulkUpdateRequest, BulkUpdateRequest, Imports> | DeferredExport<"pools", RawPool, Pool, Imports> | DeferredExport<"posts", RawPost, Post, Imports> | DeferredExport<"post_replacements", RawPostReplacement, PostReplacement, Imports> | DeferredExport<"post_versions", RawPostVersion, PostVersion, Imports> | DeferredExport<"tag_aliases", RawTagAlias, TagAlias, Imports> | DeferredExport<"tag_implications", RawTagImplication, TagImplication, Imports> | DeferredExport<"tags", RawTag, Tag, Imports> | DeferredExport<"wiki_pages", RawWikiPage, WikiPage, Imports>;
+    getDeferred(name: ExportName): DeferredExport<"artists", RawArtist, Artist, Imports> | DeferredExport<"bulk_update_requests", RawBulkUpdateRequest, BulkUpdateRequest, Imports> | DeferredExport<"notes", RawNote, Note, Imports> | DeferredExport<"pools", RawPool, Pool, Imports> | DeferredExport<"posts", RawPost, Post, Imports> | DeferredExport<"post_replacements", RawPostReplacement, PostReplacement, Imports> | DeferredExport<"post_versions", RawPostVersion, PostVersion, Imports> | DeferredExport<"tag_aliases", RawTagAlias, TagAlias, Imports> | DeferredExport<"tag_implications", RawTagImplication, TagImplication, Imports> | DeferredExport<"tags", RawTag, Tag, Imports> | DeferredExport<"wiki_pages", RawWikiPage, WikiPage, Imports>;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     getDeferred(name: ExportName): DeferredExport<any, any, any> {
         Debug("client", "creating deferred export for %s ", name);
@@ -206,6 +217,8 @@ export default class E621ExportDownloader<Artist extends object = ArtistData, Bu
     getDeferredReader(name: "artists"): AsyncGenerator<[record: Artist, rowCount: number]>;
     /** Returns a reader directly, defers downlaoding the export until the reader is used. */
     getDeferredReader(name: "bulk_update_requests"): AsyncGenerator<[record: BulkUpdateRequest, rowCount: number]>;
+    /** Returns a reader directly, defers downlaoding the export until the reader is used. */
+    getDeferredReader(name: "notes"): AsyncGenerator<[record: Note, rowCount: number]>;
     /** Returns a reader directly, defers downlaoding the export until the reader is used. */
     getDeferredReader(name: "pools"): AsyncGenerator<[record: Pool, rowCount: number]>;
     /** Returns a reader directly, defers downlaoding the export until the reader is used. */
@@ -223,7 +236,7 @@ export default class E621ExportDownloader<Artist extends object = ArtistData, Bu
     /** Returns a reader directly, defers downlaoding the export until the reader is used. */
     getDeferredReader(name: "wiki_pages"): AsyncGenerator<[record: WikiPage, rowCount: number]>;
     /** Returns a reader directly, defers downlaoding the export until the reader is used. */
-    getDeferredReader(name: ExportName): AsyncGenerator<[record: Artist, rowCount: number]> | AsyncGenerator<[record: BulkUpdateRequest, rowCount: number]> | AsyncGenerator<[record: Pool, rowCount: number]> | AsyncGenerator<[record: Post, rowCount: number]> | AsyncGenerator<[record: PostReplacement, rowCount: number]> | AsyncGenerator<[record: PostVersion, rowCount: number]> | AsyncGenerator<[record: Tag, rowCount: number]> | AsyncGenerator<[record: TagAlias, rowCount: number]> | AsyncGenerator<[record: TagImplication, rowCount: number]> | AsyncGenerator<[record: WikiPage, rowCount: number]>  ;
+    getDeferredReader(name: ExportName): AsyncGenerator<[record: Artist, rowCount: number]> | AsyncGenerator<[record: BulkUpdateRequest, rowCount: number]> | AsyncGenerator<[record: Note, rowCount: number]> | AsyncGenerator<[record: Pool, rowCount: number]> | AsyncGenerator<[record: Post, rowCount: number]> | AsyncGenerator<[record: PostReplacement, rowCount: number]> | AsyncGenerator<[record: PostVersion, rowCount: number]> | AsyncGenerator<[record: Tag, rowCount: number]> | AsyncGenerator<[record: TagAlias, rowCount: number]> | AsyncGenerator<[record: TagImplication, rowCount: number]> | AsyncGenerator<[record: WikiPage, rowCount: number]>  ;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     getDeferredReader(name: ExportName): AsyncGenerator<[record: any, rowCount: number]> {
         return this.getDeferred(name).read();
@@ -233,6 +246,8 @@ export default class E621ExportDownloader<Artist extends object = ArtistData, Bu
     async getReader(name: "artists"): Promise<AsyncGenerator<[record: Artist, rowCount: number]>>;
     /** Returns a reader directly. */
     async getReader(name: "bulk_update_requests"): Promise<AsyncGenerator<[record: BulkUpdateRequest, rowCount: number]>>;
+    /** Returns a reader directly. */
+    async getReader(name: "notes"): Promise<AsyncGenerator<[record: Note, rowCount: number]>>;
     /** Returns a reader directly. */
     async getReader(name: "pools"): Promise<AsyncGenerator<[record: Pool, rowCount: number]>>;
     /** Returns a reader directly. */
@@ -250,7 +265,7 @@ export default class E621ExportDownloader<Artist extends object = ArtistData, Bu
     /** Returns a reader directly. */
     async getReader(name: "wiki_pages"): Promise<AsyncGenerator<[record: WikiPage, rowCount: number]>>;
     /** Returns a reader directly. */
-    async getReader(name: ExportName): Promise<AsyncGenerator<[record: Artist, rowCount: number]> | AsyncGenerator<[record: BulkUpdateRequest, rowCount: number]> | AsyncGenerator<[record: Pool, rowCount: number]> | AsyncGenerator<[record: Post, rowCount: number]> | AsyncGenerator<[record: PostReplacement, rowCount: number]> | AsyncGenerator<[record: PostVersion, rowCount: number]> | AsyncGenerator<[record: Tag, rowCount: number]> | AsyncGenerator<[record: TagAlias, rowCount: number]> | AsyncGenerator<[record: TagImplication, rowCount: number]> | AsyncGenerator<[record: WikiPage, rowCount: number]>  >;
+    async getReader(name: ExportName): Promise<AsyncGenerator<[record: Artist, rowCount: number]> | AsyncGenerator<[record: BulkUpdateRequest, rowCount: number]> | AsyncGenerator<[record: Note, rowCount: number]> | AsyncGenerator<[record: Pool, rowCount: number]> | AsyncGenerator<[record: Post, rowCount: number]> | AsyncGenerator<[record: PostReplacement, rowCount: number]> | AsyncGenerator<[record: PostVersion, rowCount: number]> | AsyncGenerator<[record: Tag, rowCount: number]> | AsyncGenerator<[record: TagAlias, rowCount: number]> | AsyncGenerator<[record: TagImplication, rowCount: number]> | AsyncGenerator<[record: WikiPage, rowCount: number]>  >;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     async getReader(name: ExportName): Promise<AsyncGenerator<[record: any, rowCount: number]>> {
         return (await this.get(name)).read();

@@ -9,6 +9,7 @@ export * as DefaultParsers from "./parsers/index.js";
 export type {
     ArtistData,
     BulkUpdateRequestData,
+    NoteData,
     PoolData,
     PostData,
     PostReplacementData,

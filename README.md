@@ -20,7 +20,7 @@ const client = new E621ExportDownloader({
 });
 
 // get the export for a type — resolves the latest available export from the e621 API
-// types: artists, bulk_update_requests, pools, posts, post_replacements, post_versions, tag_aliases, tag_implications, tags, wiki_pages
+// types: artists, bulk_update_requests, notes, pools, posts, post_replacements, post_versions, tag_aliases, tag_implications, tags, wiki_pages
 const exp = await client.get("posts");
 
 // get a deferred export — synchronous, the API call is made lazily on first use
@@ -92,7 +92,7 @@ const client = new E621ExportDownloader({
 });
 ```
 
-Available parser keys: `artists`, `bulk_update_requests`, `pools`, `posts`, `post_replacements`, `post_versions`, `tag_aliases`, `tag_implications`, `tags`, `wiki_pages`
+Available parser keys: `artists`, `bulk_update_requests`, `notes`, `pools`, `posts`, `post_replacements`, `post_versions`, `tag_aliases`, `tag_implications`, `tags`, `wiki_pages`
 
 ## Importers
 

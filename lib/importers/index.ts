@@ -1,12 +1,12 @@
 import postgresImporter from "./postgres.js";
+import type { ExportName } from "../types.js";
 import type { DBExport } from "e621";
-import type { DBExportName } from "e621/generated/types";
 
 export { default as importPostgres, type PostgresImportOptions } from "./postgres.js";
 
 export interface ExportImportContext {
     data: DBExport;
-    name: DBExportName;
+    name: ExportName;
 }
 
 export type ExportImporter<Options extends object = object> = (filePath: string, options: Options, context: ExportImportContext) => Promise<void>;

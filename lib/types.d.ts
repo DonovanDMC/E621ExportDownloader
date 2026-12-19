@@ -1,5 +1,5 @@
 import type { CastingContext } from "csv-parse";
-import {   type Rating, type PoolCategory } from "e621/generated/types";
+import type { Types } from "e621/generated";
 
 export type TF = "t" | "f";
 export type Parser<R extends object, D extends object> = (this: void, record: R, context: CastingContext) => D | null | undefined;
@@ -33,6 +33,21 @@ export interface RawBulkUpdateRequest {
     up_votes: number;
     updated_at: string;
     user_id: string;
+}
+
+export interface RawNote {
+    body: string;
+    created_at: string;
+    creator_id: string;
+    height: string;
+    id: string;
+    is_active: TF;
+    post_id: string;
+    updated_at: string;
+    version: string;
+    width: string;
+    x: string;
+    y: string;
 }
 
 export interface RawPool {
@@ -178,4 +193,7 @@ export interface RawWikiPage {
     updater_id: string;
 }
 
-export { DBExportName as ExportName, TagRequestStatus as TagRelationshipStatus, Rating, PoolCategory } from "e621/generated/types";
+export type ExportName = Types.DBExportName;
+export type TagRelationshipStatus = Types.TagRequestStatus;
+export type Rating = Types.Rating;
+export type PoolCategory = Types.PoolCategory;

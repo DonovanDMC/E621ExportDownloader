@@ -1,5 +1,6 @@
 export { parse as parseArtist, type ArtistData } from "./artists.js";
 export { parse as parseBulkUpdateRequest, type BulkUpdateRequestData } from "./bulk_update_requests.js";
+export { parse as parseNote, type NoteData } from "./notes.js";
 export { parse as parsePool, type PoolData } from "./pools.js";
 export { parse as parsePost, type PostData } from "./posts.js";
 export { parse as parsePostReplacement, type PostReplacementData } from "./post_replacements.js";
