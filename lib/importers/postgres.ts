@@ -56,5 +56,5 @@ export default async function importPostgres(filePath: string, options: Postgres
         // reason is whatever `result` rejected with (psql's stderr), not the pipe error itself
         if (isPipeClosedError(error) && resultError) throw resultError;
         throw error;
-    }-
+    }
 }
